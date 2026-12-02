@@ -58,11 +58,12 @@ a { color: inherit; }
 body.pro .lock::after { display: none; }
 
 /* the bay */
-.bay { display: grid; grid-template-columns: minmax(0, 1fr) 330px; grid-template-areas: "src phone" "lane phone" "list insp"; gap: 14px; align-items: start; }
+.bay { display: grid; grid-template-columns: minmax(0, 1fr) 330px; grid-template-areas: "src phone" "lane phone" "list insp"; grid-template-rows: auto 1fr auto; gap: 14px; align-items: start; }
+.lanep { align-self: stretch; display: flex; flex-direction: column; } .lanep .lane { flex: 1; min-height: 64px; }
 .p { background: var(--panel); border-radius: 10px; padding: 16px; min-width: 0; }
 .p > h2 { font: 700 15px/1.2 var(--display); margin: 0 0 12px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; }
 .p > h2 small { font: 400 13px var(--ui); color: var(--mute); letter-spacing: 0; }
-.src { grid-area: src; align-self: stretch; display: flex; flex-direction: column; } .src .drop { flex: 1; align-content: center; min-height: 170px; } .phonep { grid-area: phone; } .lanep { grid-area: lane; } .listp { grid-area: list; } .insp { grid-area: insp; }
+.src { grid-area: src; display: flex; flex-direction: column; } .src .drop { flex: 1; align-content: center; min-height: 170px; } .phonep { grid-area: phone; } .lanep { grid-area: lane; } .listp { grid-area: list; } .insp { grid-area: insp; }
 
 .drop { border: 2px dashed var(--rule); border-radius: 8px; padding: 34px 16px; text-align: center; cursor: pointer; display: grid; gap: 6px; justify-items: center; transition: border-color .15s; }
 .drop:hover, .drop.over { border-color: var(--cut); }
@@ -199,7 +200,7 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
 .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 20; max-width: calc(100vw - 32px); }
 
 @media (max-width: 900px) {
-  .bay { grid-template-columns: minmax(0, 1fr); grid-template-areas: "src" "phone" "lane" "list" "insp"; }
+  .bay { grid-template-rows: none; grid-template-columns: minmax(0, 1fr); grid-template-areas: "src" "phone" "lane" "list" "insp"; }
   .below { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .intro { grid-template-columns: minmax(0, 1fr); }
 }
@@ -340,7 +341,7 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
           <label class="f"><span>Longest <output id="maxLenOut">60 s</output></span><input type="range" id="maxLen" min="20" max="180" value="60"></label>
         </div>
         <label class="f">How many clips<select id="count"><option value="0">Let it decide</option><option>3</option><option>5</option><option>8</option><option>12</option><option>16</option></select></label>
-        <label class="f">Caption model<select id="model"><option value="fast">Fast, about 40 MB once</option><option value="better">Better, about 80 MB once</option></select></label>
+        <label class="f">Caption model<select id="model"><option value="better" selected>Better, about 80 MB once</option><option value="fast">Fast, about 40 MB once</option></select></label>
         <div class="row"><button class="btn line small" id="repick" type="button" disabled>Pick clips again</button><span class="hint">Length and count apply right away. Pickiness and the model apply when you analyze again.</span></div>
       </div>
 
@@ -457,7 +458,9 @@ const ST = {
   cap: { on: true, style: "pop", color: "#FFD400", size: 92, y: 0, per: 4, font: "Bricolage Grotesque", upper: true },
   hookOn: false, hookSecs: 3, sens: 50, minLen: 15, maxLen: 60, count: 0, res: 720, fps: 30, wm: true,
 };
-const REACT = /\b(no way|oh my god|omg|what|bro|yo|let'?s go|holy|wait|dude|insane|crazy|nah|ha(ha)+|lol|lmao|shut up|stop|run|oh no|why|how)\b/gi;
+// Dec 1: only real reactions count (common words like "what", "how" and "yo" made boring talk score high)
+const REACT = /\b(no way|no shot|oh my god|oh my gosh|omg|let'?s go+|holy (shit|crap|moly)|what the|wtf|bro what|are you (kidding|serious)|insane|crazy|unbelievable|ain'?t no way|clutch|ace|get out|shut up|oh no+|nooo+|yooo+|ha(ha)+|lmao|dude|dawg|i'?m dead|fuck|shit)\b/gi;
+const LAUGH = /^[\[(].*(laugh|chuckl|giggl).*[\])]$/i;
 const MODELS = { fast: ["onnx-community/whisper-tiny.en_timestamped", "Xenova/whisper-tiny.en"], better: ["onnx-community/whisper-base_timestamped", "Xenova/whisper-base.en"] };
 const TF = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5/dist/transformers.min.js";
 const STYLES = [
@@ -661,7 +664,8 @@ function toWords(r, off) {
   for (const c of r.chunks) { const s = c.ts[0], e = c.ts[1] ?? s + 0.4, text = (c.text || "").trim(); if (!text) continue;
     if (r.kind === "word") o.push({ w: text, s: s + off, e: e + off });
     else { const parts = text.split(/\s+/), d = (e - s) / parts.length; parts.forEach((p, k) => o.push({ w: p, s: off + s + k * d, e: off + s + (k + 1) * d })); } }
-  return o.filter(x => !/^\[.*\]$|^\(.*\)$/.test(x.w));
+  // laughter tags count as a reaction but never show as a caption
+  return o.filter(x => LAUGH.test(x.w) || !/^\[.*\]$|^\(.*\)$/.test(x.w)).map(x => LAUGH.test(x.w) ? { ...x, laugh: true } : x);
 }
 
 /* ---------- spots into clips ---------- */
@@ -684,11 +688,13 @@ function pick(cands, words) {
       if (best != null) start = best - 0.2;
       for (let k = 0; k < ws.length; k++) { if (ws[k].e < c.peak + 6) continue; const gap = k + 1 >= ws.length ? 9 : ws[k + 1].s - ws[k].e;
         if (gap > 0.8 || ws[k].e > start + maxL) { end = Math.min(ws[k].e + 0.6, start + maxL); break; } }
-      for (const x of ws) if (x.s > c.peak - 6 && x.s < c.peak + 8 && x.w.match(REACT)) react++;
+      const near = ws.filter(x => x.s > c.peak - 8 && x.s < c.peak + 10);
+      react = (near.filter(x => !x.laugh).map(x => x.w).join(" ").match(REACT) || []).length + 1.5 * near.filter(x => x.laugh).length
+        + 0.5 * near.filter(x => /!$/.test(x.w)).length;
     }
     start = clamp(start, 0, S.dur); end = clamp(Math.max(end, start + minL), 0, S.dur); if (end - start > maxL) end = start + maxL;
-    const inClip = ws.filter(x => x.s >= start && x.e <= end + 0.3), talk = inClip.length / Math.max(1, end - start);
-    return { start, end, peak: c.peak, score: c.loud + 3 * react + 2 * Math.min(talk, 3), words: ws, keep: true, hook: "", title: titleFor(ws, c.peak) };
+    const inClip = ws.filter(x => !x.laugh && x.s >= start && x.e <= end + 0.3), talk = inClip.length / Math.max(1, end - start);
+    return { start, end, peak: c.peak, score: c.loud + 3 * react + 1.5 * Math.min(talk, 3) - (talk < 0.8 ? 4 : 0), words: ws, keep: true, hook: "", title: titleFor(ws, c.peak) };
   });
   clips.sort((a, b) => b.score - a.score);
   const top = clips.slice(0, wantCount()), maxS = Math.max(1, ...top.map(c => c.score));
@@ -696,7 +702,7 @@ function pick(cands, words) {
   return top;
 }
 function titleFor(ws, peak) {
-  const near = ws.filter(x => x.s > peak - 4 && x.s < peak + 6).map(x => x.w).join(" ").replace(/\s+/g, " ").trim();
+  const near = ws.filter(x => !x.laugh && x.s > peak - 4 && x.s < peak + 6).map(x => x.w).join(" ").replace(/\s+/g, " ").trim();
   if (!near) return "Loud moment at " + fmt(peak);
   return "“" + near.split(" ").slice(0, 7).join(" ").replace(/[.,!?]+$/, "") + "”";
 }
@@ -805,7 +811,7 @@ function drawHook(text) {
   g.restore();
 }
 function roundRect(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-function clipWords(c) { return c.words.filter(x => x.e > c.start && x.s < c.end); }
+function clipWords(c) { return c.words.filter(x => !x.laugh && x.e > c.start && x.s < c.end); }
 function chunksFor(c) {
   const key = c.start + "," + c.end + "," + ST.cap.per + "," + c.words.length;
   if (c._ch && c._ck === key) return c._ch;
