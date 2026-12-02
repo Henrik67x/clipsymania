@@ -245,7 +245,7 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
         <li data-k="model">Get the caption model (first time only) <em></em></li>
         <li data-k="words">Write captions <em></em></li>
         <li data-k="sound">Listen for laughs and hype (first time about 90 MB) <em></em></li>
-        <li data-k="judge">AI rates each moment (first time about 1 GB) <em></em></li>
+        <li data-k="judge">AI rates each moment (first time 0.5 to 1 GB) <em></em></li>
       </ol>
       <p class="msg" id="msg" role="status"></p>
     </section>
@@ -346,7 +346,7 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
         <label class="f">How many clips<select id="count"><option value="0">Let it decide</option><option>3</option><option>5</option><option>8</option><option>12</option><option>16</option></select></label>
         <label class="check"><input type="checkbox" id="autoCam" checked> Find the camera automatically</label>
         <label class="check"><input type="checkbox" id="soundOn" checked> Listen for laughter, cheering and screaming (about 90 MB once)</label>
-        <label class="check"><input type="checkbox" id="judgeOn" checked> AI rates each moment (about 1 GB once, Chrome or Edge with a graphics card)</label>
+        <label class="check"><input type="checkbox" id="judgeOn" checked> AI rates each moment (0.5 to 1 GB once, Chrome or Edge with a graphics card)</label>
         <label class="f">Caption model<select id="model"><option value="better" selected>Better, about 80 MB once</option><option value="fast">Fast, about 40 MB once</option></select></label>
         <div class="row"><button class="btn line small" id="repick" type="button" disabled>Pick clips again</button><span class="hint">Length and count apply right away. Pickiness and the model apply when you analyze again.</span></div>
       </div>
@@ -684,20 +684,21 @@ function toWords(r, off) {
 /* ---------- Dec 1: sound events, an AI that reads each moment, and the camera finder ---------- */
 const AI_WORKER = `
 let T = null, cls = null, llm = null;
-async function make(task, ids, dtypes, webgpu) {
+async function make(task, ids, dtypes, webgpu, gpuOnly) {
   T = T || await import("${TF}"); T.env.allowLocalModels = false; let last = null;
-  for (const id of ids) for (const device of (webgpu ? ["webgpu", "wasm"] : ["wasm"])) {
-    try { return await T.pipeline(task, id, { device, dtype: dtypes[device],
-      progress_callback: p => { if (p.status === "progress") self.postMessage({ type: "progress", file: p.file, loaded: p.loaded, total: p.total }); } }); }
+  for (const id of ids) for (const device of (gpuOnly ? ["webgpu"] : webgpu ? ["webgpu", "wasm"] : ["wasm"])) {
+    try { const pipe = await T.pipeline(task, id, { device, dtype: dtypes[device],
+      progress_callback: p => { if (p.status === "progress") self.postMessage({ type: "progress", file: p.file, loaded: p.loaded, total: p.total }); } });
+      return { pipe, device, id }; }
     catch (err) { last = err; }
   }
   throw last || new Error("model");
 }
 self.onmessage = async (e) => { const m = e.data;
   try {
-    if (m.type === "load_sound") { cls = await make("audio-classification", ["Xenova/ast-finetuned-audioset-10-10-0.4593"], { webgpu: "fp32", wasm: "q8" }, m.webgpu); self.postMessage({ type: "ready" }); }
+    if (m.type === "load_sound") { const r = await make("audio-classification", ["Xenova/ast-finetuned-audioset-10-10-0.4593"], { webgpu: "fp32", wasm: "q8" }, m.webgpu); cls = r.pipe; self.postMessage({ type: "ready", device: r.device }); }
     if (m.type === "sound") { const out = []; for (const a of m.windows) { const r = await cls(a, { top_k: 30 }); out.push(r.map(x => [x.label, x.score])); } self.postMessage({ type: "sound", id: m.id, out }); }
-    if (m.type === "load_llm") { llm = await make("text-generation", ["onnx-community/Qwen2.5-1.5B-Instruct", "onnx-community/Qwen2.5-0.5B-Instruct"], { webgpu: "q4f16", wasm: "q4" }, true); self.postMessage({ type: "ready" }); }
+    if (m.type === "load_llm") { const r = await make("text-generation", m.models, { webgpu: "q4f16" }, true, true); llm = r.pipe; self.postMessage({ type: "ready", device: r.device, id: r.id }); }
     if (m.type === "judge") { const r = await llm([{ role: "system", content: m.system }, { role: "user", content: m.text }], { max_new_tokens: 6, do_sample: false });
       const g = r[0].generated_text; self.postMessage({ type: "judge", id: m.id, text: Array.isArray(g) ? g[g.length - 1].content : String(g) }); }
   } catch (err) { self.postMessage({ type: "error", message: String((err && err.message) || err) }); }
@@ -719,11 +720,12 @@ const HYPE = { "Laughter": 1.5, "Giggle": 1.2, "Chuckle, chortle": 1.2, "Belly l
 async function soundEvents(audio, cands) {
   if (!ST.soundOn) { step("sound", "skip", "off"); return; }
   step("sound", "run", "");
-  try { if (!S.soundReady) { await aiCall({ type: "load_sound", webgpu: !!navigator.gpu }, "ready", progressNote("sound")); S.soundReady = true; } }
+  try { if (!S.soundReady) { const r = await aiCall({ type: "load_sound", webgpu: !!navigator.gpu }, "ready", progressNote("sound")); S.soundReady = r.device || "wasm"; } }
   catch (e) { console.warn(e); step("sound", "fail", "couldn't download"); return; }
-  for (let i = 0; i < cands.length; i++) {
-    step("sound", "run", (i + 1) + " of " + cands.length);
-    const wins = []; for (let t = cands[i].peak - 9; t <= cands[i].peak + 9; t += 3) { const a = Math.floor(Math.max(0, t) * RATE); if (a + RATE < audio.length) wins.push(audio.slice(a, a + 3 * RATE)); }
+  const order = cands.map((c, i) => i).sort((a, b) => cands[b].loud - cands[a].loud).slice(0, S.soundReady === "webgpu" ? 30 : 10);
+  for (let k = 0; k < order.length; k++) { const i = order[k];
+    step("sound", "run", (k + 1) + " of " + order.length);
+    const wins = []; for (let t = cands[i].peak - 4.5; t <= cands[i].peak + 4.5; t += 3) { const a = Math.floor(Math.max(0, t) * RATE); if (a + RATE < audio.length) wins.push(audio.slice(a, a + 3 * RATE)); }
     try { const r = await aiCall({ type: "sound", id: i, windows: wins }, "sound"); let best = 0, label = "";
       r.out.forEach(list => { let sc = 0, top = ""; for (const [l, pr] of list) if (HYPE[l]) { sc += HYPE[l] * pr; if (!top && pr > 0.12) top = l; } if (sc > best) { best = sc; label = top; } });
       cands[i].hype = Math.min(1.5, best); cands[i].hypeLabel = label; }
@@ -738,8 +740,14 @@ async function judge(cands, words) {
   if (!navigator.gpu) { step("judge", "skip", "needs Chrome or Edge with a graphics card"); return; }
   if (!words) { step("judge", "skip", "needs captions"); return; }
   step("judge", "run", "");
-  try { if (!S.llmReady) { await aiCall({ type: "load_llm" }, "ready", progressNote("judge")); S.llmReady = true; } }
-  catch (e) { console.warn(e); step("judge", "fail", "couldn't download"); return; }
+  try {
+    if (!S.llmReady) {
+      let big = (navigator.deviceMemory || 8) >= 8;
+      try { const ad = await navigator.gpu.requestAdapter(); if (!ad || ad.limits.maxBufferSize < 1024 * 1048576) big = false; } catch (e) { big = false; }
+      const models = big ? ["onnx-community/Qwen2.5-1.5B-Instruct", "onnx-community/Qwen2.5-0.5B-Instruct"] : ["onnx-community/Qwen2.5-0.5B-Instruct"];
+      const r = await aiCall({ type: "load_llm", models }, "ready", progressNote("judge")); S.llmReady = r.id;
+    }
+  } catch (e) { console.warn(e); step("judge", "fail", "the graphics card couldn't load it, skipped"); return; }
   for (let i = 0; i < cands.length; i++) {
     step("judge", "run", (i + 1) + " of " + cands.length);
     const ws = (words[i] || []).filter(x => !x.laugh && x.s > cands[i].peak - 30 && x.s < cands[i].peak + 20);
