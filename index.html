@@ -346,7 +346,7 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
         <label class="f">How many clips<select id="count"><option value="0">Let it decide</option><option>3</option><option>5</option><option>8</option><option>12</option><option>16</option></select></label>
         <label class="check"><input type="checkbox" id="autoCam" checked> Find the camera automatically</label>
         <label class="check"><input type="checkbox" id="soundOn" checked> Listen for laughter, cheering and screaming (about 90 MB once)</label>
-        <label class="check"><input type="checkbox" id="judgeOn" checked> AI rates each moment (0.5 to 1 GB once, Chrome or Edge with a graphics card)</label>
+        <label class="check"><input type="checkbox" id="judgeOn"> AI rates each moment, test version (0.5 to 1 GB once, Chrome or Edge with a graphics card)</label>
         <label class="f">Caption model<select id="model"><option value="better" selected>Better, about 80 MB once</option><option value="fast">Fast, about 40 MB once</option></select></label>
         <div class="row"><button class="btn line small" id="repick" type="button" disabled>Pick clips again</button><span class="hint">Length and count apply right away. Pickiness and the model apply when you analyze again.</span></div>
       </div>
@@ -465,7 +465,7 @@ const ST = {
   mode: "split", split: 0.38,
   cam: { x: 0.70, y: 0.0, w: 0.30, h: 0 }, game: { x: 0.25, y: 0, w: 0.5, h: 1 },
   cap: { on: true, style: "pop", color: "#FFD400", size: 92, y: 0, per: 4, font: "Bricolage Grotesque", upper: true },
-  hookOn: false, hookSecs: 3, soundOn: true, judgeOn: true, autoCam: true, sens: 50, minLen: 15, maxLen: 60, count: 0, res: 720, fps: 30, wm: true,
+  hookOn: false, hookSecs: 3, soundOn: true, judgeOn: false, autoCam: true, sens: 50, minLen: 15, maxLen: 60, count: 0, res: 720, fps: 30, wm: true,
 };
 // Dec 1: only real reactions count (common words like "what", "how" and "yo" made boring talk score high)
 const REACT = /\b(no way|no shot|oh my god|oh my gosh|omg|let'?s go+|holy (shit|crap|moly)|what the|wtf|bro what|are you (kidding|serious)|insane|crazy|unbelievable|ain'?t no way|clutch|ace|get out|shut up|oh no+|nooo+|yooo+|ha(ha)+|lmao|dude|dawg|i'?m dead|fuck|shit)\b/gi;
@@ -736,7 +736,7 @@ async function soundEvents(audio, cands) {
 const JUDGE_SYSTEM = "You rate moments from gaming streams and videos as YouTube Shorts and TikToks. Reply with one number from 1 to 10 and nothing else. " +
   "10: a hilarious, shocking or hype moment people would share. 7: a fun moment with a clear reaction. 4: ordinary talk or gameplay. 1: nothing happens, reading chat, ads, menus or silence.";
 async function judge(cands, words) {
-  if (!ST.judgeOn) { step("judge", "skip", "off"); return; }
+  if (!ST.judgeOn) { step("judge", "skip", "off (turn on in Finding)"); return; }
   if (!navigator.gpu) { step("judge", "skip", "needs Chrome or Edge with a graphics card"); return; }
   if (!words) { step("judge", "skip", "needs captions"); return; }
   step("judge", "run", "");
