@@ -220,8 +220,8 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
   </div>
 
   <div class="intro">
-    <h1>Long video in, vertical clips out.</h1>
-    <p>Drop in a stream or a video. Clipsymania finds the loud moments, writes word by word captions and lays it out for Shorts, TikTok and Reels. All of it runs in your browser, so your video is never uploaded anywhere.</p>
+    <h1>Turn a whole stream into Shorts. Any length, one price.</h1>
+    <p>No per-minute credits and no monthly plan. Clipsymania runs on your own computer, so a 6 hour stream costs the same as a 6 minute video. It finds the moments people react to, writes word by word captions and puts the camera on top for Shorts, TikTok and Reels. Your video is never uploaded.</p>
   </div>
 
   <main class="bay">
@@ -241,8 +241,11 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
       <ol class="steps" id="steps" hidden>
         <li data-k="audio">Read the audio <em></em></li>
         <li data-k="find">Find loud moments <em></em></li>
+        <li data-k="cam">Find the camera <em></em></li>
         <li data-k="model">Get the caption model (first time only) <em></em></li>
         <li data-k="words">Write captions <em></em></li>
+        <li data-k="sound">Listen for laughs and hype (first time about 90 MB) <em></em></li>
+        <li data-k="judge">AI rates each moment (first time about 1 GB) <em></em></li>
       </ol>
       <p class="msg" id="msg" role="status"></p>
     </section>
@@ -341,6 +344,9 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
           <label class="f"><span>Longest <output id="maxLenOut">60 s</output></span><input type="range" id="maxLen" min="20" max="180" value="60"></label>
         </div>
         <label class="f">How many clips<select id="count"><option value="0">Let it decide</option><option>3</option><option>5</option><option>8</option><option>12</option><option>16</option></select></label>
+        <label class="check"><input type="checkbox" id="autoCam" checked> Find the camera automatically</label>
+        <label class="check"><input type="checkbox" id="soundOn" checked> Listen for laughter, cheering and screaming (about 90 MB once)</label>
+        <label class="check"><input type="checkbox" id="judgeOn" checked> AI rates each moment (about 1 GB once, Chrome or Edge with a graphics card)</label>
         <label class="f">Caption model<select id="model"><option value="better" selected>Better, about 80 MB once</option><option value="fast">Fast, about 40 MB once</option></select></label>
         <div class="row"><button class="btn line small" id="repick" type="button" disabled>Pick clips again</button><span class="hint">Length and count apply right away. Pickiness and the model apply when you analyze again.</span></div>
       </div>
@@ -369,7 +375,9 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
       <table class="plans">
         <thead><tr><th scope="col"></th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Finds clips, captions, layout, trimming</th><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+          <tr><th scope="row">Video length</th><td class="yes">Any length</td><td class="yes">Any length</td></tr>
+          <tr><th scope="row">Monthly fee or per-minute credits</th><td class="yes">None</td><td class="yes">None</td></tr>
+          <tr><th scope="row">AI picks the moments, finds the camera, writes captions</th><td class="yes">Yes</td><td class="yes">Yes</td></tr>
           <tr><th scope="row">Export quality</th><td>720p, 30 fps</td><td class="yes">1080p, up to 60 fps</td></tr>
           <tr><th scope="row">Clipsymania mark on the video</th><td class="no">Always on</td><td class="yes">Your choice</td></tr>
           <tr><th scope="row">Export every clip in one go</th><td class="no">One at a time</td><td class="yes">Yes</td></tr>
@@ -384,9 +392,10 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
       <h2 id="howH">How it picks the moments</h2>
       <ol class="flow">
         <li><div><b>It listens to the whole video</b><span>The sound is measured every half second and compared to how loud that part of the video normally is, so a quiet streamer's big moment still stands out.</span></div></li>
-        <li><div><b>It writes down what is said near each spike</b><span>A speech model runs on your own graphics card (or processor) and gives every word a time.</span></div></li>
-        <li><div><b>It trims to whole sentences</b><span>Clips start at the beginning of a sentence before the moment and end when the talking pauses, not mid word.</span></div></li>
-        <li><div><b>It ranks them</b><span>Loudness, reactions like "no way" and "let's go", and how much is said decide the order. You make the final call.</span></div></li>
+        <li><div><b>It writes down what is said</b><span>A speech model on your own graphics card gives every word a time, and catches reactions like "no way", "no shot" and "let's go".</span></div></li>
+        <li><div><b>It hears laughter, cheering and screaming</b><span>A sound model trained on thousands of everyday sounds marks the moments where people laugh or yell, even when nobody says a word.</span></div></li>
+        <li><div><b>An AI reads each moment</b><span>A small language model running in your browser rates every moment from 1 to 10 for how funny, shocking or hype it is, the way an editor would.</span></div></li>
+        <li><div><b>It finds the camera and trims to whole sentences</b><span>The streamer's face is found automatically and put on top. Clips start at the beginning of a sentence and end when the talking pauses.</span></div></li>
       </ol>
     </section>
 
@@ -456,7 +465,7 @@ const ST = {
   mode: "split", split: 0.38,
   cam: { x: 0.70, y: 0.0, w: 0.30, h: 0 }, game: { x: 0.25, y: 0, w: 0.5, h: 1 },
   cap: { on: true, style: "pop", color: "#FFD400", size: 92, y: 0, per: 4, font: "Bricolage Grotesque", upper: true },
-  hookOn: false, hookSecs: 3, sens: 50, minLen: 15, maxLen: 60, count: 0, res: 720, fps: 30, wm: true,
+  hookOn: false, hookSecs: 3, soundOn: true, judgeOn: true, autoCam: true, sens: 50, minLen: 15, maxLen: 60, count: 0, res: 720, fps: 30, wm: true,
 };
 // Dec 1: only real reactions count (common words like "what", "how" and "yo" made boring talk score high)
 const REACT = /\b(no way|no shot|oh my god|oh my gosh|omg|let'?s go+|holy (shit|crap|moly)|what the|wtf|bro what|are you (kidding|serious)|insane|crazy|unbelievable|ain'?t no way|clutch|ace|get out|shut up|oh no+|nooo+|yooo+|ha(ha)+|lmao|dude|dawg|i'?m dead|fuck|shit)\b/gi;
@@ -546,17 +555,21 @@ async function start(file) {
   if (S.url && S.url !== "keep") URL.revokeObjectURL(S.url); S.url = URL.createObjectURL(file); vid.src = S.url;
   drop.hidden = true; $("fileRow").hidden = false; $("fileName").textContent = file.name;
   $("fileMeta").textContent = (file.size / 1048576).toFixed(0) + " MB"; $("steps").hidden = false; $("laneSmall").textContent = file.name;
-  ["audio", "find", "model", "words"].forEach(k => step(k, "", "")); renderClips(); say(""); $("repick").disabled = true;
+  ["audio", "find", "cam", "model", "words", "sound", "judge"].forEach(k => step(k, "", "")); renderClips(); say(""); $("repick").disabled = true;
   try {
     await new Promise((ok, bad) => { vid.onloadedmetadata = ok; vid.onerror = () => bad(new Error("This browser can't play that video. Try an MP4 file.")); });
     S.dur = vid.duration; $("fileMeta").textContent += ", " + fmt(S.dur) + ", " + vid.videoWidth + " × " + vid.videoHeight;
     fitAll(); drawLane();
+    const camDone = ST.autoCam ? findCamera() : Promise.resolve(step("cam", "skip", "off"));
     step("audio", "run", "");
     const audio = await readAudio(file); step("audio", "done", fmt(S.dur));
     step("find", "run", ""); S.db = loudness(audio); drawLane();
     S.cands = candidates(S.db); step("find", "done", S.cands.length + " spots");
     if (ST.cap.on && S.cands.length) S.words = await transcribe(audio, S.cands);
     else { step("model", "skip", "captions off"); step("words", "skip", "captions off"); }
+    if (S.cands.length) { await soundEvents(audio, S.cands); await judge(S.cands, S.words); }
+    else { step("sound", "skip", ""); step("judge", "skip", ""); }
+    await camDone;
     repick(true);
     say((S.note ? S.note + " " : "") + (S.clips.length ? "Found " + S.clips.length + " clips. Pick one to check it, trim it and export it." : "No moment stood out. Try a longer video with more talking, or make it less picky."));
   } catch (err) { console.error(err); say(err.message || String(err), true); document.querySelectorAll(".steps li.run").forEach(li => li.className = "fail"); }
@@ -668,6 +681,113 @@ function toWords(r, off) {
   return o.filter(x => LAUGH.test(x.w) || !/^\[.*\]$|^\(.*\)$/.test(x.w)).map(x => LAUGH.test(x.w) ? { ...x, laugh: true } : x);
 }
 
+/* ---------- Dec 1: sound events, an AI that reads each moment, and the camera finder ---------- */
+const AI_WORKER = `
+let T = null, cls = null, llm = null;
+async function make(task, ids, dtypes, webgpu) {
+  T = T || await import("${TF}"); T.env.allowLocalModels = false; let last = null;
+  for (const id of ids) for (const device of (webgpu ? ["webgpu", "wasm"] : ["wasm"])) {
+    try { return await T.pipeline(task, id, { device, dtype: dtypes[device],
+      progress_callback: p => { if (p.status === "progress") self.postMessage({ type: "progress", file: p.file, loaded: p.loaded, total: p.total }); } }); }
+    catch (err) { last = err; }
+  }
+  throw last || new Error("model");
+}
+self.onmessage = async (e) => { const m = e.data;
+  try {
+    if (m.type === "load_sound") { cls = await make("audio-classification", ["Xenova/ast-finetuned-audioset-10-10-0.4593"], { webgpu: "fp32", wasm: "q8" }, m.webgpu); self.postMessage({ type: "ready" }); }
+    if (m.type === "sound") { const out = []; for (const a of m.windows) { const r = await cls(a, { top_k: 30 }); out.push(r.map(x => [x.label, x.score])); } self.postMessage({ type: "sound", id: m.id, out }); }
+    if (m.type === "load_llm") { llm = await make("text-generation", ["onnx-community/Qwen2.5-1.5B-Instruct", "onnx-community/Qwen2.5-0.5B-Instruct"], { webgpu: "q4f16", wasm: "q4" }, true); self.postMessage({ type: "ready" }); }
+    if (m.type === "judge") { const r = await llm([{ role: "system", content: m.system }, { role: "user", content: m.text }], { max_new_tokens: 6, do_sample: false });
+      const g = r[0].generated_text; self.postMessage({ type: "judge", id: m.id, text: Array.isArray(g) ? g[g.length - 1].content : String(g) }); }
+  } catch (err) { self.postMessage({ type: "error", message: String((err && err.message) || err) }); }
+};`;
+function aiWorker() { if (!S.ai) S.ai = new Worker(URL.createObjectURL(new Blob([AI_WORKER], { type: "text/javascript" })), { type: "module" }); return S.ai; }
+function aiCall(msg, want, onProgress) {
+  const w = aiWorker();
+  return new Promise((ok, bad) => {
+    w.onmessage = e => { const m = e.data; if (m.type === "progress") { if (onProgress) onProgress(m); return; } if (m.type === "error") { bad(new Error(m.message)); return; } if (m.type === want) ok(m); };
+    w.onerror = e => bad(new Error(e.message || "worker"));
+    w.postMessage(msg);
+  });
+}
+function progressNote(k) { const files = {}; return m => { files[m.file] = [m.loaded, m.total || m.loaded]; let a = 0, b = 0; for (const f in files) { a += files[f][0]; b += files[f][1]; }
+  step(k, "run", (a / 1048576).toFixed(0) + " of " + (b / 1048576).toFixed(0) + " MB"); }; }
+// AudioSet sounds that make a moment worth clipping, with how much each counts
+const HYPE = { "Laughter": 1.5, "Giggle": 1.2, "Chuckle, chortle": 1.2, "Belly laugh": 1.8, "Snicker": 1, "Cheering": 1, "Applause": 0.6, "Screaming": 1.2,
+  "Shout": 1, "Yell": 1, "Whoop": 1, "Battle cry": 1, "Children shouting": 0.6, "Crowd": 0.5, "Explosion": 0.4, "Gunshot, gunfire": 0.3 };
+async function soundEvents(audio, cands) {
+  if (!ST.soundOn) { step("sound", "skip", "off"); return; }
+  step("sound", "run", "");
+  try { if (!S.soundReady) { await aiCall({ type: "load_sound", webgpu: !!navigator.gpu }, "ready", progressNote("sound")); S.soundReady = true; } }
+  catch (e) { console.warn(e); step("sound", "fail", "couldn't download"); return; }
+  for (let i = 0; i < cands.length; i++) {
+    step("sound", "run", (i + 1) + " of " + cands.length);
+    const wins = []; for (let t = cands[i].peak - 9; t <= cands[i].peak + 9; t += 3) { const a = Math.floor(Math.max(0, t) * RATE); if (a + RATE < audio.length) wins.push(audio.slice(a, a + 3 * RATE)); }
+    try { const r = await aiCall({ type: "sound", id: i, windows: wins }, "sound"); let best = 0, label = "";
+      r.out.forEach(list => { let sc = 0, top = ""; for (const [l, pr] of list) if (HYPE[l]) { sc += HYPE[l] * pr; if (!top && pr > 0.12) top = l; } if (sc > best) { best = sc; label = top; } });
+      cands[i].hype = Math.min(1.5, best); cands[i].hypeLabel = label; }
+    catch (e) { console.warn(e); cands[i].hype = 0; }
+  }
+  step("sound", "done", cands.filter(c => c.hype > 0.25).length + " with laughs or hype");
+}
+const JUDGE_SYSTEM = "You rate moments from gaming streams and videos as YouTube Shorts and TikToks. Reply with one number from 1 to 10 and nothing else. " +
+  "10: a hilarious, shocking or hype moment people would share. 7: a fun moment with a clear reaction. 4: ordinary talk or gameplay. 1: nothing happens, reading chat, ads, menus or silence.";
+async function judge(cands, words) {
+  if (!ST.judgeOn) { step("judge", "skip", "off"); return; }
+  if (!navigator.gpu) { step("judge", "skip", "needs Chrome or Edge with a graphics card"); return; }
+  if (!words) { step("judge", "skip", "needs captions"); return; }
+  step("judge", "run", "");
+  try { if (!S.llmReady) { await aiCall({ type: "load_llm" }, "ready", progressNote("judge")); S.llmReady = true; } }
+  catch (e) { console.warn(e); step("judge", "fail", "couldn't download"); return; }
+  for (let i = 0; i < cands.length; i++) {
+    step("judge", "run", (i + 1) + " of " + cands.length);
+    const ws = (words[i] || []).filter(x => !x.laugh && x.s > cands[i].peak - 30 && x.s < cands[i].peak + 20);
+    const text = ws.map(x => x.w).join(" ").replace(/\s+/g, " ").trim().slice(-1400);
+    if (!text) { cands[i].ai = 2; continue; }
+    const heard = cands[i].hypeLabel ? "\nSound heard at the moment: " + cands[i].hypeLabel.toLowerCase() + "." : "";
+    try { const r = await aiCall({ type: "judge", id: i, system: JUDGE_SYSTEM, text: "What is said around the moment:\n\"" + text + "\"" + heard + "\nRating:" }, "judge");
+      const n = parseFloat((r.text.match(/\d+(\.\d+)?/) || [])[0]); cands[i].ai = isFinite(n) ? clamp(n, 1, 10) : null; }
+    catch (e) { console.warn(e); }
+  }
+  step("judge", "done", cands.filter(c => c.ai >= 7).length + " strong moments");
+}
+const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+async function findCamera() {
+  step("cam", "run", "");
+  try {
+    if (!S.faceDet) { const v = await import(MP + "/vision_bundle.mjs"); const files = await v.FilesetResolver.forVisionTasks(MP + "/wasm");
+      S.faceDet = await v.FaceDetector.createFromOptions(files, { baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite" },
+        runningMode: "IMAGE", minDetectionConfidence: 0.55 }); }
+    const probe = document.createElement("video"); probe.muted = true; probe.preload = "auto"; probe.src = S.url;
+    await new Promise((ok, bad) => { probe.onloadeddata = ok; probe.onerror = () => bad(new Error("probe")); setTimeout(() => bad(new Error("probe timeout")), 20000); });
+    const vw = probe.videoWidth, vh = probe.videoHeight, cv = document.createElement("canvas"), cx = cv.getContext("2d");
+    cv.width = Math.min(1280, vw); cv.height = Math.round(cv.width * vh / vw);
+    const N = 12, found = [], tiles = [[0, 0, 1, 1], [0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5], [.25, .25, .5, .5]];
+    for (let i = 0; i < N; i++) {
+      step("cam", "run", (i + 1) + " of " + N);
+      probe.currentTime = S.dur * (0.06 + 0.88 * i / (N - 1)); await new Promise(r => probe.addEventListener("seeked", r, { once: true }));
+      cx.drawImage(probe, 0, 0, cv.width, cv.height);
+      for (const [tx, ty, tw, th] of tiles) {
+        const tc = document.createElement("canvas"); tc.width = Math.round(cv.width * tw); tc.height = Math.round(cv.height * th);
+        tc.getContext("2d").drawImage(cv, cv.width * tx, cv.height * ty, tc.width, tc.height, 0, 0, tc.width, tc.height);
+        for (const d of (S.faceDet.detect(tc).detections || [])) { const b = d.boundingBox, fw = b.width / tc.width * tw;
+          if (fw > 0.02) found.push({ i, fx: tx + (b.originX + b.width / 2) / tc.width * tw, fy: ty + (b.originY + b.height / 2) / tc.height * th, fw }); }
+      }
+    }
+    probe.removeAttribute("src"); probe.load();
+    let best = null;          // the face that sits in the same place in the most frames (game characters move around)
+    for (const a of found) { const grp = found.filter(b => Math.abs(b.fx - a.fx) < 0.06 && Math.abs(b.fy - a.fy) < 0.08), frames = new Set(grp.map(x => x.i)).size; if (!best || frames > best.frames) best = { frames, grp }; }
+    if (!best || best.frames < N * 0.4) { ST.mode = "single"; resetGame(); step("cam", "done", "no camera, gameplay only"); }
+    else {
+      const med = k => { const v = best.grp.map(x => x[k]).sort((p, q) => p - q); return v[Math.floor(v.length / 2)]; }, fx = med("fx"), fy = med("fy"), fw = med("fw");
+      if (fw > 0.2) { ST.mode = "single"; ST.game.h = 1; ST.game.w = gameAspect() * srcH() / srcW(); ST.game.x = fx - ST.game.w / 2; ST.game.y = 0; fit(ST.game, gameAspect(), false); step("cam", "done", "full screen camera"); }
+      else { ST.mode = "split"; ST.cam.w = Math.min(1, fw * 2.8); ST.cam.x = fx - ST.cam.w / 2; fit(ST.cam, camAspect(), false); ST.cam.y = fy - ST.cam.h * 0.45; fit(ST.cam, camAspect(), false); resetGame(); step("cam", "done", "camera found"); }
+    }
+    syncControls(); saveSettings(); drawAll();
+  } catch (e) { console.warn(e); step("cam", "fail", "couldn't check, drag the boxes"); }
+}
+
 /* ---------- spots into clips ---------- */
 function repick(first) {
   const prev = S.clips; S.clips = pick(S.cands, S.words);
@@ -694,7 +814,7 @@ function pick(cands, words) {
     }
     start = clamp(start, 0, S.dur); end = clamp(Math.max(end, start + minL), 0, S.dur); if (end - start > maxL) end = start + maxL;
     const inClip = ws.filter(x => !x.laugh && x.s >= start && x.e <= end + 0.3), talk = inClip.length / Math.max(1, end - start);
-    return { start, end, peak: c.peak, score: c.loud + 3 * react + 1.5 * Math.min(talk, 3) - (talk < 0.8 ? 4 : 0), words: ws, keep: true, hook: "", title: titleFor(ws, c.peak) };
+    return { start, end, peak: c.peak, score: c.loud + 3 * react + 1.5 * Math.min(talk, 3) - (talk < 0.8 ? 4 : 0) + 4 * (c.hype || 0) + (c.ai ? 1.6 * (c.ai - 5) : 0), ai: c.ai || null, hypeLabel: c.hypeLabel || "", words: ws, keep: true, hook: "", title: titleFor(ws, c.peak) };
   });
   clips.sort((a, b) => b.score - a.score);
   const top = clips.slice(0, wantCount()), maxS = Math.max(1, ...top.map(c => c.score));
@@ -716,7 +836,7 @@ function renderClips() {
   S.clips.forEach((c, i) => {
     const li = document.createElement("li"); if (!c.keep) li.className = "off";
     const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.setAttribute("aria-current", String(i === S.cur));
-    b.innerHTML = `<span class="n">${i + 1}</span><span class="t"><b></b><span>${fmt(c.start)} to ${fmt(c.end)}${c.keep ? "" : ", removed"}</span></span><span class="meter" title="How strong the moment is"><i style="width:${Math.round((c.rank || .5) * 100)}%"></i></span><span class="len">${len(c.end - c.start)}</span>`;
+    b.innerHTML = `<span class="n">${i + 1}</span><span class="t"><b></b><span>${fmt(c.start)} to ${fmt(c.end)}${c.ai ? ", AI " + Math.round(c.ai) + "/10" : ""}${c.hypeLabel ? ", " + c.hypeLabel.toLowerCase().split(",")[0] : ""}${c.keep ? "" : ", removed"}</span></span><span class="meter" title="How strong the moment is"><i style="width:${Math.round((c.rank || .5) * 100)}%"></i></span><span class="len">${len(c.end - c.start)}</span>`;
     b.querySelector("b").textContent = c.title; b.onclick = () => select(i); li.appendChild(b); ul.appendChild(li);
   });
   const any = S.clips.length > 0 && S.cur >= 0;
@@ -940,6 +1060,7 @@ $("capApply").onclick = () => {
 };
 
 /* ---------- hook, finding, export controls ---------- */
+["autoCam", "soundOn", "judgeOn"].forEach(id => $(id).onchange = () => { ST[id] = $(id).checked; saveSettings(); });
 $("hookOn").onchange = () => { ST.hookOn = $("hookOn").checked; drawAll(); saveSettings(); };
 $("hookText").oninput = () => { const c = S.clips[S.cur]; if (c) c.hook = $("hookText").value; if ($("hookText").value && !ST.hookOn) { ST.hookOn = true; $("hookOn").checked = true; } if (c) vid.currentTime = c.start; drawAll(); };
 $("hookSecs").oninput = () => { ST.hookSecs = +$("hookSecs").value; syncControls(); saveSettings(); };
@@ -967,7 +1088,7 @@ function syncControls() {
   document.querySelectorAll("#swatches button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.color === ST.cap.color)));
   $("capOn").checked = ST.cap.on; $("capSize").value = ST.cap.size; $("capSizeOut").textContent = ST.cap.size;
   $("capY").value = ST.cap.y; $("capYOut").textContent = (ST.cap.y > 0 ? "+" : "") + ST.cap.y; $("perLine").value = ST.cap.per; $("upper").checked = ST.cap.upper; $("capFont").value = ST.cap.font;
-  $("hookOn").checked = ST.hookOn; $("hookSecs").value = ST.hookSecs; $("hookSecsOut").textContent = ST.hookSecs + " s";
+  $("hookOn").checked = ST.hookOn; $("autoCam").checked = ST.autoCam; $("soundOn").checked = ST.soundOn; $("judgeOn").checked = ST.judgeOn; $("hookSecs").value = ST.hookSecs; $("hookSecsOut").textContent = ST.hookSecs + " s";
   $("sens").value = ST.sens; $("sensOut").textContent = ST.sens < 25 ? "takes more" : ST.sens < 60 ? "normal" : ST.sens < 85 ? "picky" : "only big moments";
   $("minLen").value = ST.minLen; $("minLenOut").textContent = ST.minLen + " s"; $("maxLen").value = ST.maxLen; $("maxLenOut").textContent = ST.maxLen + " s";
   $("count").value = String(ST.count);
