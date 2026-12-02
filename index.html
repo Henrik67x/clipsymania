@@ -699,7 +699,8 @@ function pick(cands, words) {
   clips.sort((a, b) => b.score - a.score);
   const top = clips.slice(0, wantCount()), maxS = Math.max(1, ...top.map(c => c.score));
   top.forEach(c => c.rank = clamp(c.score / maxS, 0.08, 1));
-  return top;
+  // Dec 1: when it decides the count itself, a clip far weaker than the best ones is left out
+  return ST.count ? top : top.filter((c, i) => i < 1 || c.score >= maxS * 0.4);
 }
 function titleFor(ws, peak) {
   const near = ws.filter(x => !x.laugh && x.s > peak - 4 && x.s < peak + 6).map(x => x.w).join(" ").replace(/\s+/g, " ").trim();
