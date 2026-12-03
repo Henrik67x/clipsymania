@@ -245,7 +245,7 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
         <li data-k="model">Get the caption model (first time only) <em></em></li>
         <li data-k="words">Write captions <em></em></li>
         <li data-k="sound">Listen for laughs and hype (first time about 90 MB) <em></em></li>
-        <li data-k="judge">AI rates each moment (first time 0.5 to 1 GB) <em></em></li>
+        <li data-k="judge">AI rates each moment (first time about 1 GB) <em></em></li>
       </ol>
       <p class="msg" id="msg" role="status"></p>
     </section>
@@ -346,7 +346,7 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
         <label class="f">How many clips<select id="count"><option value="0">Let it decide</option><option>3</option><option>5</option><option>8</option><option>12</option><option>16</option></select></label>
         <label class="check"><input type="checkbox" id="autoCam" checked> Find the camera automatically</label>
         <label class="check"><input type="checkbox" id="soundOn" checked> Listen for laughter, cheering and screaming (about 90 MB once)</label>
-        <label class="check"><input type="checkbox" id="judgeOn"> AI rates each moment, test version (0.5 to 1 GB once, Chrome or Edge with a graphics card)</label>
+        <label class="check"><input type="checkbox" id="judgeOn"> AI rates each moment, test version (about 1 GB once, Chrome or Edge with a graphics card)</label>
         <label class="f">Caption model<select id="model"><option value="better" selected>Better, about 80 MB once</option><option value="fast">Fast, about 40 MB once</option></select></label>
         <div class="row"><button class="btn line small" id="repick" type="button" disabled>Pick clips again</button><span class="hint">Length and count apply right away. Pickiness and the model apply when you analyze again.</span></div>
       </div>
@@ -698,9 +698,22 @@ self.onmessage = async (e) => { const m = e.data;
   try {
     if (m.type === "load_sound") { const r = await make("audio-classification", ["Xenova/ast-finetuned-audioset-10-10-0.4593"], { webgpu: "fp32", wasm: "q8" }, m.webgpu); cls = r.pipe; self.postMessage({ type: "ready", device: r.device }); }
     if (m.type === "sound") { const out = []; for (const a of m.windows) { const r = await cls(a, { top_k: 30 }); out.push(r.map(x => [x.label, x.score])); } self.postMessage({ type: "sound", id: m.id, out }); }
-    if (m.type === "load_llm") { const r = await make("text-generation", m.models, { webgpu: "q4f16" }, true, true); llm = r.pipe; self.postMessage({ type: "ready", device: r.device, id: r.id }); }
-    if (m.type === "judge") { const r = await llm([{ role: "system", content: m.system }, { role: "user", content: m.text }], { max_new_tokens: 6, do_sample: false });
-      const g = r[0].generated_text; self.postMessage({ type: "judge", id: m.id, text: Array.isArray(g) ? g[g.length - 1].content : String(g) }); }
+    if (m.type === "load_llm") {
+      // Dec 2: the score is read from how likely the model finds each answer " 1" to " 10" (tested: writing a number
+      // gave the same answer for everything, these odds put hype and funny lines above boring talk and chat reading)
+      T = T || await import("${TF}"); T.env.allowLocalModels = false;
+      const id = "onnx-community/Llama-3.2-1B-Instruct", cb = p => { if (p.status === "progress") self.postMessage({ type: "progress", file: p.file, loaded: p.loaded, total: p.total }); };
+      llm = { tok: await T.AutoTokenizer.from_pretrained(id, { progress_callback: cb }),
+              model: await T.AutoModelForCausalLM.from_pretrained(id, { device: "webgpu", dtype: "q4f16", progress_callback: cb }) };
+      llm.ids = []; for (let n = 1; n <= 10; n++) { const t = llm.tok.encode(" " + n, { add_special_tokens: false }); llm.ids.push(t[t.length - 1]); }
+      self.postMessage({ type: "ready", device: "webgpu", id });
+    }
+    if (m.type === "judge") {
+      const text = llm.tok.apply_chat_template([{ role: "system", content: m.system }, { role: "user", content: m.text }], { tokenize: false, add_generation_prompt: true }) + "Rating:";
+      const out = await llm.model(llm.tok(text, { add_special_tokens: false })), L = out.logits, V = L.dims[2], off = (L.dims[1] - 1) * V;
+      const lg = llm.ids.map(i => Number(L.data[off + i])), mx = Math.max(...lg), ex = lg.map(v => Math.exp(v - mx)), sum = ex.reduce((a, b) => a + b, 0);
+      self.postMessage({ type: "judge", id: m.id, score: ex.reduce((a, v, j) => a + v / sum * (j + 1), 0) });
+    }
   } catch (err) { self.postMessage({ type: "error", message: String((err && err.message) || err) }); }
 };`;
 function aiWorker() { if (!S.ai) S.ai = new Worker(URL.createObjectURL(new Blob([AI_WORKER], { type: "text/javascript" })), { type: "module" }); return S.ai; }
@@ -733,8 +746,7 @@ async function soundEvents(audio, cands) {
   }
   step("sound", "done", cands.filter(c => c.hype > 0.25).length + " with laughs or hype");
 }
-const JUDGE_SYSTEM = "You rate moments from gaming streams and videos as YouTube Shorts and TikToks. Reply with one number from 1 to 10 and nothing else. " +
-  "10: a hilarious, shocking or hype moment people would share. 7: a fun moment with a clear reaction. 4: ordinary talk or gameplay. 1: nothing happens, reading chat, ads, menus or silence.";
+const JUDGE_SYSTEM = "You rate moments from gaming streams as YouTube Shorts from 1 to 10. 10 means hilarious, shocking or hype that people would share. 5 means ordinary. 1 means boring, reading chat, or nothing happening.";
 async function judge(cands, words) {
   if (!ST.judgeOn) { step("judge", "skip", "off (turn on in Finding)"); return; }
   if (!navigator.gpu) { step("judge", "skip", "needs Chrome or Edge with a graphics card"); return; }
@@ -742,22 +754,21 @@ async function judge(cands, words) {
   step("judge", "run", "");
   try {
     if (!S.llmReady) {
-      let big = (navigator.deviceMemory || 8) >= 8;
-      try { const ad = await navigator.gpu.requestAdapter(); if (!ad || ad.limits.maxBufferSize < 1024 * 1048576) big = false; } catch (e) { big = false; }
-      const models = big ? ["onnx-community/Qwen2.5-1.5B-Instruct", "onnx-community/Qwen2.5-0.5B-Instruct"] : ["onnx-community/Qwen2.5-0.5B-Instruct"];
-      const r = await aiCall({ type: "load_llm", models }, "ready", progressNote("judge")); S.llmReady = r.id;
+      const r = await aiCall({ type: "load_llm" }, "ready", progressNote("judge")); S.llmReady = r.id;
     }
   } catch (e) { console.warn(e); step("judge", "fail", "the graphics card couldn't load it, skipped"); return; }
   for (let i = 0; i < cands.length; i++) {
     step("judge", "run", (i + 1) + " of " + cands.length);
     const ws = (words[i] || []).filter(x => !x.laugh && x.s > cands[i].peak - 30 && x.s < cands[i].peak + 20);
     const text = ws.map(x => x.w).join(" ").replace(/\s+/g, " ").trim().slice(-1400);
-    if (!text) { cands[i].ai = 2; continue; }
-    const heard = cands[i].hypeLabel ? "\nSound heard at the moment: " + cands[i].hypeLabel.toLowerCase() + "." : "";
-    try { const r = await aiCall({ type: "judge", id: i, system: JUDGE_SYSTEM, text: "What is said around the moment:\n\"" + text + "\"" + heard + "\nRating:" }, "judge");
-      const n = parseFloat((r.text.match(/\d+(\.\d+)?/) || [])[0]); cands[i].ai = isFinite(n) ? clamp(n, 1, 10) : null; }
+    if (!text) { cands[i].aiRaw = null; continue; }
+    const heard = cands[i].hypeLabel ? " (sound heard: " + cands[i].hypeLabel.toLowerCase() + ")" : "";
+    try { const r = await aiCall({ type: "judge", id: i, system: JUDGE_SYSTEM, text: "What is said: \"" + text + "\"" + heard }, "judge"); cands[i].aiRaw = r.score; }
     catch (e) { console.warn(e); }
   }
+  // the raw odds sit close together, so each moment is compared with the others in this video
+  const raw = cands.filter(c => c.aiRaw != null).map(c => c.aiRaw), mean = raw.reduce((a, b) => a + b, 0) / Math.max(1, raw.length);
+  cands.forEach(c => { c.ai = c.aiRaw == null ? null : clamp(Math.round(5.5 + (c.aiRaw - mean) * 4), 1, 10); });
   step("judge", "done", cands.filter(c => c.ai >= 7).length + " strong moments");
 }
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
