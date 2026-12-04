@@ -195,6 +195,11 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
 .dlg .or { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; color: var(--mute); font-size: 13px; }
 .dlg .or::before, .dlg .or::after { content: ""; height: 1px; background: var(--rule); }
 .keyrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.allow { display: block; margin-top: 8px; font-size: 13px; color: var(--muted, #666); }
+.packs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.packs-h { font-size: 14px; margin-right: 4px; }
+.pack { font-size: 14px; }
+.viral { font-weight: 700; font-variant-numeric: tabular-nums; } .viral.hi { color: var(--keep); } .viral.lo { color: var(--cut); }
 .status { font-size: 14px; margin: 0; } .status.ok { color: var(--keep); } .status.bad { color: var(--cut); }
 .x { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; cursor: pointer; font-size: 20px; color: var(--mute); }
 .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 20; max-width: calc(100vw - 32px); }
@@ -220,8 +225,8 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
   </div>
 
   <div class="intro">
-    <h1>Turn a whole stream into Shorts. Any length, one price.</h1>
-    <p>No per-minute credits and no monthly plan. Clipsymania runs on your own computer, so a 6 hour stream costs the same as a 6 minute video. It finds the moments people react to, writes word by word captions and puts the camera on top for Shorts, TikTok and Reels. Your video is never uploaded.</p>
+    <h1>Turn a whole stream into Shorts. An hour free, every day.</h1>
+    <p>No monthly plan. Pro is one payment for unlimited video, or top up with a cheap credit pack. It finds the moments people react to, writes word by word captions and puts the camera on top for Shorts, TikTok and Reels. Your video is never uploaded.</p>
   </div>
 
   <main class="bay">
@@ -230,6 +235,7 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
       <div class="drop" id="drop" tabindex="0" role="button" aria-describedby="dropHint">
         <strong>Drop a video here</strong>
         <span id="dropHint">or click to choose one. Up to about an hour works best.</span>
+        <span class="allow" id="allowance"></span>
         <input type="file" id="fileIn" accept="video/*" hidden>
       </div>
       <div class="file" id="fileRow" hidden>
@@ -371,12 +377,13 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
 
   <div class="below">
     <section aria-labelledby="planH">
-      <h2 id="planH">Free to use. Pro for clean, full quality exports.</h2>
+      <h2 id="planH">An hour free every day. Pro for unlimited, full quality clips.</h2>
       <table class="plans">
         <thead><tr><th scope="col"></th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Video length</th><td class="yes">Any length</td><td class="yes">Any length</td></tr>
-          <tr><th scope="row">Monthly fee or per-minute credits</th><td class="yes">None</td><td class="yes">None</td></tr>
+          <tr><th scope="row">Video you can clip</th><td>1 hour every day, more with credits</td><td class="yes">Unlimited</td></tr>
+          <tr><th scope="row">Monthly fee</th><td class="yes">None</td><td class="yes">None</td></tr>
+          <tr><th scope="row">Viral score on every clip</th><td class="yes">Yes</td><td class="yes">Yes</td></tr>
           <tr><th scope="row">AI picks the moments, finds the camera, writes captions</th><td class="yes">Yes</td><td class="yes">Yes</td></tr>
           <tr><th scope="row">Export quality</th><td>720p, 30 fps</td><td class="yes">1080p, up to 60 fps</td></tr>
           <tr><th scope="row">Clipsymania mark on the video</th><td class="no">Always on</td><td class="yes">Your choice</td></tr>
@@ -386,6 +393,7 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
         </tbody>
       </table>
       <div class="price"><b id="priceBig">$9.99</b><span id="priceNote">one time, keep it forever</span><button class="btn go" id="proBtn2" type="button">Get Pro</button></div>
+      <div class="packs" id="packs"><span class="packs-h">Just need more video today?</span></div>
     </section>
 
     <section aria-labelledby="howH">
@@ -404,7 +412,9 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
       <details class="q"><summary>Does my video get uploaded?</summary><p>No. The video is opened by your browser and every step runs on your computer. The only download is the caption model, the first time you use captions.</p></details>
       <details class="q"><summary>Which browser should I use?</summary><p>Chrome or Edge on a computer. Captions are fastest with a graphics card. Safari and Firefox work for finding and trimming, but export can be slower or not available.</p></details>
       <details class="q"><summary>How long can the video be?</summary><p>Up to about an hour runs smoothly. Longer videos work on computers with plenty of memory. Files over 2 GB may not open at all, so cut long streams into parts first.</p></details>
-      <details class="q"><summary>How do I get my Pro key?</summary><p>After you pay, the key is on the order page and in your receipt email. Paste it into the Pro window here. It stays on this browser, and you can enter the same key on your other computers.</p></details>
+      <details class="q"><summary>How do credits work?</summary><p>Free gives you 1 hour of video every day, counted by the length of the videos you clip. It refills at midnight. Credit packs add more hours on top: 5 hours for $1.99 or 20 hours for $4.99. They never expire and are only used once your free hour is gone. Opening the same video again the same day is free. Pro has no limit at all.</p></details>
+      <details class="q"><summary>What is the viral score?</summary><p>Every clip gets a score from 0 to 100 for how likely it is to do well as a Short: how big the reaction is, laughter and cheering, how much is said, and what the AI thought of the moment. It also tells you why, so you can see which clips to post first.</p></details>
+      <details class="q"><summary>How do I get my Pro key?</summary><p>After you pay, the key is on the order page and in your receipt email. Paste it into the Pro window here. Credit pack keys go in the same box. It stays on this browser, and you can enter the same key on your other computers.</p></details>
       <details class="q"><summary>Can I use clips of other people's streams?</summary><p>That depends on the streamer and the platform. Many streamers welcome clip channels, some don't. Check before you post, and credit the streamer.</p></details>
     </section>
 
@@ -432,8 +442,10 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
     <ul><li>1080p and 60 fps exports</li><li>No mark on your videos</li><li>Export every clip in one go</li><li>All caption styles and the Anton font</li></ul>
     <button class="btn go" id="buy" type="button">Buy Pro, <span id="priceBtn">$9.99</span></button>
     <p class="hint" id="buyNote">Pay with Apple Pay, Google Pay or a card. Your key shows up right after.</p>
+    <div class="or">or just more video</div>
+    <div class="packs" id="packsDlg"></div>
     <div class="or">already have a key</div>
-    <div class="keyrow"><input type="text" id="keyIn" placeholder="Paste your Pro key" autocomplete="off" spellcheck="false" aria-label="Pro key"><button class="btn" id="keyGo" type="button">Unlock</button></div>
+    <div class="keyrow"><input type="text" id="keyIn" placeholder="Paste your Pro or credit key" autocomplete="off" spellcheck="false" aria-label="Pro key"><button class="btn" id="keyGo" type="button">Unlock</button></div>
     <p class="status" id="keyStatus" role="status"></p>
     <button class="btn line small" id="keyForget" type="button" hidden>Remove the key from this browser</button>
   </div>
@@ -452,6 +464,12 @@ const CONFIG = {
   POLAR_BENEFIT_ID: "f9a93933-a2fa-4013-814b-279b33fe6dea",
   PRICE: "$9.99",
   PRICE_NOTE: "one time, keep it forever",
+  // Dec 3: free plan = 1 hour of video a day; credit packs are Polar license keys with a usage limit in minutes
+  FREE_MINUTES_PER_DAY: 60,
+  CREDIT_PACKS: [
+    { label: "5 hours", price: "$1.99", url: "https://buy.polar.sh/polar_cl_WQ2wEHvucjF7luvrkDBerNNAGutNBs4piP2FU0YNA5n" },
+    { label: "20 hours", price: "$4.99", url: "https://buy.polar.sh/polar_cl_Xq67bNfDJa86Lm4aQhiEuRz8Ic2oZAIY8U2jH1S40FM" },
+  ],
 };
 </script>
 <script>
@@ -559,10 +577,13 @@ async function start(file) {
   try {
     await new Promise((ok, bad) => { vid.onloadedmetadata = ok; vid.onerror = () => bad(new Error("This browser can't play that video. Try an MP4 file.")); });
     S.dur = vid.duration; $("fileMeta").textContent += ", " + fmt(S.dur) + ", " + vid.videoWidth + " × " + vid.videoHeight;
+    const allowed = await allowSeconds(file, S.dur);
+    if (allowed < 30) { $("steps").hidden = true; say("Your free hour for today is used up. It refills at midnight, or get more video with a credit pack or Pro.", true); openPro("Your free hour for today is used up. A credit pack adds more video right away, Pro removes the limit."); return; }
+    if (allowed < S.dur - 1) { S.note = "Only the first " + fmt(allowed) + " was clipped, that's what was left of your free hour and credits today."; S.dur = allowed; }
     fitAll(); drawLane();
     const camDone = ST.autoCam ? findCamera() : Promise.resolve(step("cam", "skip", "off"));
     step("audio", "run", "");
-    const audio = await readAudio(file); step("audio", "done", fmt(S.dur));
+    let audio = await readAudio(file); if (audio.length > S.dur * RATE + RATE) audio = audio.subarray(0, Math.ceil(S.dur * RATE)); step("audio", "done", fmt(S.dur));
     step("find", "run", ""); S.db = loudness(audio); drawLane();
     S.cands = candidates(S.db); step("find", "done", S.cands.length + " spots");
     if (ST.cap.on && S.cands.length) S.words = await transcribe(audio, S.cands);
@@ -833,13 +854,31 @@ function pick(cands, words) {
     }
     start = clamp(start, 0, S.dur); end = clamp(Math.max(end, start + minL), 0, S.dur); if (end - start > maxL) end = start + maxL;
     const inClip = ws.filter(x => !x.laugh && x.s >= start && x.e <= end + 0.3), talk = inClip.length / Math.max(1, end - start);
-    return { start, end, peak: c.peak, score: c.loud + 3 * react + 1.5 * Math.min(talk, 3) - (talk < 0.8 ? 4 : 0) + 4 * (c.hype || 0) + (c.ai ? 1.6 * (c.ai - 5) : 0), ai: c.ai || null, hypeLabel: c.hypeLabel || "", words: ws, keep: true, hook: "", title: titleFor(ws, c.peak) };
+    const viral = viralScore(c, react, talk);
+    return { viral: viral.n, why: viral.why, start, end, peak: c.peak, score: c.loud + 3 * react + 1.5 * Math.min(talk, 3) - (talk < 0.8 ? 4 : 0) + 4 * (c.hype || 0) + (c.ai ? 1.6 * (c.ai - 5) : 0), ai: c.ai || null, hypeLabel: c.hypeLabel || "", words: ws, keep: true, hook: "", title: titleFor(ws, c.peak) };
   });
   clips.sort((a, b) => b.score - a.score);
   const top = clips.slice(0, wantCount()), maxS = Math.max(1, ...top.map(c => c.score));
   top.forEach(c => c.rank = clamp(c.score / maxS, 0.08, 1));
   // Dec 1: when it decides the count itself, a clip far weaker than the best ones is left out
   return ST.count ? top : top.filter((c, i) => i < 1 || c.score >= maxS * 0.4);
+}
+/* Dec 3: a 0 to 100 "viral score" per clip, with the reasons, so people see how strong each clip is */
+function viralScore(c, react, talk) {
+  const parts = [
+    ["energy", clamp(((c.loud || 0) - 2) / 10, 0, 1), "a big loud moment", "quiet"],
+    ["react", clamp(react / 5, 0, 1), "a strong reaction", "not much reaction"],
+    ["hype", clamp((c.hype || 0) / 1, 0, 1), "laughing or cheering", ""],
+    ["talk", talk < 0.8 ? 0 : clamp(talk / 2.2, 0, 1), "lots being said", "little talking"],
+  ];
+  if (c.ai) parts.push(["ai", (c.ai - 1) / 9, "the AI rated it high", "the AI rated it low"]);
+  const w = c.ai ? { ai: .35, energy: .25, react: .15, hype: .15, talk: .10 } : { energy: .35, react: .25, hype: .25, talk: .15 };
+  const sum = parts.reduce((a, [k, v]) => a + w[k] * v, 0);
+  const n = Math.round(clamp(12 + 88 * sum, 1, 99));
+  const good = parts.filter(p => p[1] >= .65).sort((a, b) => b[1] - a[1]).map(p => p[2]).filter(Boolean);
+  const bad = parts.filter(p => p[1] <= .25 && p[3]).map(p => p[3]);
+  const why = (good.length ? good.slice(0, 2).join(", ") : "") + (bad.length && n < 70 ? (good.length ? ", but " : "") + bad.slice(0, 2).join(", ") : "");
+  return { n, why: why || "an average moment" };
 }
 function titleFor(ws, peak) {
   const near = ws.filter(x => !x.laugh && x.s > peak - 4 && x.s < peak + 6).map(x => x.w).join(" ").replace(/\s+/g, " ").trim();
@@ -855,7 +894,7 @@ function renderClips() {
   S.clips.forEach((c, i) => {
     const li = document.createElement("li"); if (!c.keep) li.className = "off";
     const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.setAttribute("aria-current", String(i === S.cur));
-    b.innerHTML = `<span class="n">${i + 1}</span><span class="t"><b></b><span>${fmt(c.start)} to ${fmt(c.end)}${c.ai ? ", AI " + Math.round(c.ai) + "/10" : ""}${c.hypeLabel ? ", " + c.hypeLabel.toLowerCase().split(",")[0] : ""}${c.keep ? "" : ", removed"}</span></span><span class="meter" title="How strong the moment is"><i style="width:${Math.round((c.rank || .5) * 100)}%"></i></span><span class="len">${len(c.end - c.start)}</span>`;
+    b.innerHTML = `<span class="n">${i + 1}</span><span class="t"><b></b><span><b class="viral ${c.viral >= 75 ? "hi" : c.viral < 45 ? "lo" : ""}">Viral ${c.viral}</b> ${c.why}, ${fmt(c.start)} to ${fmt(c.end)}${c.hypeLabel ? ", " + c.hypeLabel.toLowerCase().split(",")[0] : ""}${c.keep ? "" : ", removed"}</span></span><span class="meter" title="Viral score ${c.viral}: ${c.why}"><i style="width:${c.viral || 50}%"></i></span><span class="len">${len(c.end - c.start)}</span>`;
     b.querySelector("b").textContent = c.title; b.onclick = () => select(i); li.appendChild(b); ul.appendChild(li);
   });
   const any = S.clips.length > 0 && S.cur >= 0;
@@ -1187,6 +1226,59 @@ document.addEventListener("keydown", e => {
   else if (k === "e" || k === "E") exportClips([S.cur]);
 });
 
+/* ---------- Dec 3: minutes. Free = 1 hour of video a day (kept in this browser), credits = Polar keys ---------- */
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
+function freeUsed() { const f = store.get("freeDay"); return f && f.day === today() ? f.used : 0; }
+function freeLeft() { return Math.max(0, CONFIG.FREE_MINUTES_PER_DAY - freeUsed()); }
+function useFree(m) { store.set("freeDay", { day: today(), used: freeUsed() + m }); }
+function creditKeys() { return store.get("credits") || []; }
+function creditLeft() { return creditKeys().reduce((a, k) => a + Math.max(0, k.left || 0), 0); }
+const hrs = m => m >= 60 ? (Math.round(m / 6) / 10) + " h" : m + " min";
+function showAllowance() {
+  const el = $("allowance"); if (!el) return;
+  if (S.pro) { el.textContent = "Pro: no limit on video."; return; }
+  el.textContent = "Free today: " + hrs(freeLeft()) + " of " + hrs(CONFIG.FREE_MINUTES_PER_DAY) + " left" + (creditLeft() ? ", plus " + hrs(creditLeft()) + " of credits" : "") + ".";
+}
+async function polarKey(key, inc) {
+  const body = { key, organization_id: CONFIG.POLAR_ORG_ID }; if (inc) body.increment_usage = inc;
+  let r; try { r = await fetch("https://api.polar.sh/v1/customer-portal/license-keys/validate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  catch (e) { return { ok: false, offline: true }; }
+  if (r.status === 400) return { ok: false, short: true };
+  if (!r.ok) return { ok: false, offline: r.status >= 500, status: r.status };
+  const d = await r.json().catch(() => ({}));
+  if (d.status && d.status !== "granted") return { ok: false, off: true };
+  return { ok: true, usage: d.usage || 0, limit: d.limit_usage, benefit: d.benefit_id };
+}
+async function refreshCredits() {
+  const keys = creditKeys(); for (const k of keys) { const v = await polarKey(k.key, 0); if (v.ok && v.limit != null) k.left = v.limit - v.usage; else if (v.off) k.left = 0; }
+  store.set("credits", keys.filter(k => k.left > 0 || Date.now() - (k.added || 0) < 864e5)); showAllowance();
+}
+async function spendCredits(m) {
+  const keys = creditKeys(); let spent = 0;
+  for (const k of keys) { if (spent >= m || !(k.left > 0)) continue;
+    const take = Math.min(k.left, m - spent), v = await polarKey(k.key, take);
+    if (v.ok) { k.left = v.limit - v.usage; spent += take; }
+    else { const now = await polarKey(k.key, 0); if (now.ok && now.limit != null) k.left = now.limit - now.usage; } }
+  store.set("credits", keys); showAllowance(); return spent;
+}
+/* Before a video is analyzed: how many seconds of it may be clipped. Same file again the same day is free. */
+async function allowSeconds(file, dur) {
+  if (S.pro) return dur;
+  const sig = file.name + "|" + file.size, paid = store.get("paid") || {};
+  if (paid[sig] && paid[sig].day === today()) return Math.min(dur, paid[sig].secs);
+  const mins = Math.ceil(dur / 60), free = Math.min(freeLeft(), mins); let rest = mins - free, credit = 0;
+  if (rest > 0 && creditLeft() > 0) { await refreshCredits(); credit = await spendCredits(Math.min(rest, creditLeft())); rest -= credit; }
+  if (free) useFree(free);
+  const secs = rest > 0 ? (free + credit) * 60 : dur;
+  if (secs > 0) { for (const k in paid) if (paid[k].day !== today()) delete paid[k]; paid[sig] = { day: today(), secs }; store.set("paid", paid); }
+  showAllowance(); return Math.min(dur, secs);
+}
+function buildPacks() {
+  ["packs", "packsDlg"].forEach(id => { const box = $(id); if (!box) return; box.querySelectorAll(".pack").forEach(b => b.remove());
+    CONFIG.CREDIT_PACKS.forEach(p => { const b = document.createElement("button"); b.type = "button"; b.className = "btn line small pack";
+      b.textContent = p.label + " of video, " + p.price; b.onclick = () => { if (!p.url) { toast("Credit packs open soon"); return; } window.open(p.url, "_blank", "noopener"); }; box.appendChild(b); }); });
+}
+
 /* ---------- Pro: Polar checkout and license keys ---------- */
 const dlg = $("proDlg");
 function openPro(why) {
@@ -1217,12 +1309,19 @@ async function validate(key) {
 async function unlock(key, quiet) {
   key = (key || "").trim(); if (!key) { $("keyStatus").textContent = "Paste your key first."; $("keyStatus").className = "status bad"; return; }
   if (!quiet) { $("keyStatus").textContent = "Checking your key"; $("keyStatus").className = "status"; $("keyGo").disabled = true; }
+  const c = await polarKey(key, 0);
+  if (c.ok && c.limit != null) {               // Dec 3: a credit pack key (it has a usage limit), not Pro
+    const keys = creditKeys().filter(k => k.key !== key); keys.push({ key, left: c.limit - c.usage, added: Date.now() }); store.set("credits", keys);
+    $("keyGo").disabled = false; showAllowance();
+    if (!quiet) { $("keyStatus").textContent = "Credits added: " + hrs(c.limit - c.usage) + " of video left on this key."; $("keyStatus").className = "status ok"; $("keyIn").value = ""; toast("Credits added"); }
+    return;
+  }
   const v = await validate(key); $("keyGo").disabled = false;
   const prev = store.get("license");
   if (v.ok) { S.pro = true; store.set("license", { key, ok: true, checked: Date.now() }); }
   else if (v.offline && prev && prev.ok && prev.key === key && Date.now() - prev.checked < 14 * 864e5) S.pro = true;   // offline: trust a recent good check
   else { S.pro = false; if (!quiet || !v.offline) store.set("license", { key, ok: false, checked: Date.now() }); }
-  syncControls(); drawAll(); buildStylesLock();
+  syncControls(); drawAll(); buildStylesLock(); showAllowance();
   if (!quiet) { $("keyStatus").textContent = v.ok ? "Pro unlocked. Thanks for supporting Clipsymania." : v.why; $("keyStatus").className = "status " + (v.ok ? "ok" : "bad"); $("keyForget").hidden = !v.ok; if (v.ok) toast("Pro unlocked"); }
 }
 function buildStylesLock() { drawStyleThumbs(); }
@@ -1235,7 +1334,7 @@ try { const u = new URL(location.href), k = u.searchParams.get("key") || u.searc
 $("priceBig").textContent = CONFIG.PRICE; $("priceBtn").textContent = CONFIG.PRICE; $("priceNote").textContent = CONFIG.PRICE_NOTE;
 loadSettings();
 const lic = store.get("license"); if (lic && lic.ok) { S.pro = Date.now() - lic.checked < 14 * 864e5; if (lic.key) unlock(lic.key, true); }
-buildStyles(); buildSwatches(); fitAll(); syncControls(); drawLane(); renderClips();
+buildStyles(); buildSwatches(); fitAll(); syncControls(); drawLane(); renderClips(); buildPacks(); showAllowance(); if (creditKeys().length) refreshCredits();
 vid.addEventListener("loadedmetadata", () => { if (!store.get("settings")) { fit(ST.cam, camAspect(), false); corner("tr"); resetGame(); } else fitAll(); });
 document.fonts.ready.then(() => { drawStyleThumbs(); drawAll(); });
 requestAnimationFrame(tick);
