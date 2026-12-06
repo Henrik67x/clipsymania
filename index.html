@@ -466,6 +466,8 @@ const CONFIG = {
   PRICE_NOTE: "one time, keep it forever",
   // Dec 3: free plan = 1 hour of video a day; credit packs are Polar license keys with a usage limit in minutes
   FREE_MINUTES_PER_DAY: 60,
+  // Dec 5: after paying, Polar sends buyers back with ?checkout_id=..., this worker hands over their keys
+  CLAIM_URL: "https://clipsymania-unlock.junkodailyclips.workers.dev/",
   CREDIT_PACKS: [
     { label: "5 hours", price: "$1.99", url: "https://buy.polar.sh/polar_cl_WQ2wEHvucjF7luvrkDBerNNAGutNBs4piP2FU0YNA5n" },
     { label: "20 hours", price: "$4.99", url: "https://buy.polar.sh/polar_cl_Xq67bNfDJa86Lm4aQhiEuRz8Ic2oZAIY8U2jH1S40FM" },
@@ -1328,6 +1330,27 @@ function buildStylesLock() { drawStyleThumbs(); }
 $("keyGo").onclick = () => unlock($("keyIn").value);
 $("keyIn").addEventListener("keydown", e => { if (e.key === "Enter") unlock($("keyIn").value); });
 $("keyForget").onclick = () => { store.del("license"); S.pro = false; $("keyIn").value = ""; $("keyForget").hidden = true; $("keyStatus").textContent = "The key was removed from this browser."; $("keyStatus").className = "status"; syncControls(); drawAll(); };
+/* Dec 5: back from checkout, unlock by itself (no key to copy). Keys take a few seconds to be made, so it asks again. */
+async function claimCheckout(id) {
+  if (!CONFIG.CLAIM_URL) return;
+  toast("Payment received, unlocking");
+  for (let i = 0; i < 12; i++) {
+    try {
+      const r = await fetch(CONFIG.CLAIM_URL + "?checkout_id=" + encodeURIComponent(id)), d = await r.json();
+      if (d.keys && d.keys.length) {
+        for (const k of d.keys) await unlock(k.key, true);
+        const credits = d.keys.some(k => k.credits), pro = d.keys.some(k => !k.credits);
+        toast(pro ? "Pro unlocked. Thanks for buying!" : "Credits added. Thanks for buying!");
+        openPro(pro ? "Pro is unlocked on this browser. Your key is also in your receipt email, for other computers." : "Your credits are added: " + hrs(creditLeft()) + " of video. The key is in your receipt email too.");
+        $("keyStatus").className = "status ok"; return;
+      }
+      if (d.status === "failed" || d.status === "expired" || r.status === 404) break;
+    } catch (e) {}
+    await new Promise(ok => setTimeout(ok, 3000));
+  }
+  openPro("Your payment went through, but unlocking is taking longer than usual. Paste the key from your receipt email here.");
+}
+try { const u = new URL(location.href), cid = u.searchParams.get("checkout_id"); if (cid) { history.replaceState(null, "", location.pathname); setTimeout(() => claimCheckout(cid), 300); } } catch (e) {}
 try { const u = new URL(location.href), k = u.searchParams.get("key") || u.searchParams.get("license_key"); if (k) { history.replaceState(null, "", location.pathname); store.set("license", { key: k, ok: false, checked: 0 }); setTimeout(() => { openPro(); unlock(k); }, 300); } } catch (e) {}
 
 /* ---------- start ---------- */
