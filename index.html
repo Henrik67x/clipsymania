@@ -195,6 +195,7 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
 .dlg .or { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; color: var(--mute); font-size: 13px; }
 .dlg .or::before, .dlg .or::after { content: ""; height: 1px; background: var(--rule); }
 .keyrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.allfree #proBtn, .allfree section[aria-labelledby="planH"], .allfree #allowance, .allfree .packs { display: none !important; }
 .allow { display: block; margin-top: 8px; font-size: 13px; color: var(--muted, #666); }
 .packs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 .packs-h { font-size: 14px; margin-right: 4px; }
@@ -225,8 +226,8 @@ dialog::backdrop { background: rgba(10, 12, 15, .55); }
   </div>
 
   <div class="intro">
-    <h1>Turn a whole stream into Shorts. An hour free, every day.</h1>
-    <p>No monthly plan. Pro is one payment for unlimited video, or top up with a cheap credit pack. It finds the moments people react to, writes word by word captions and puts the camera on top for Shorts, TikTok and Reels. Your video is never uploaded.</p>
+    <h1>Turn a whole stream into Shorts. Free, no limits.</h1>
+    <p>Every feature is free right now: 1080p, no watermark, every caption style, any length. It finds the moments people react to, writes word by word captions and puts the camera on top for Shorts, TikTok and Reels. Your video is never uploaded.</p>
   </div>
 
   <main class="bay">
@@ -466,6 +467,10 @@ const CONFIG = {
   PRICE_NOTE: "one time, keep it forever",
   // Dec 3: free plan = 1 hour of video a day; credit packs are Polar license keys with a usage limit in minutes
   FREE_MINUTES_PER_DAY: 60,
+  // Dec 11 (Henrik): free and unlimited for everyone for now, every feature on. Usage is counted (TRACK_URL)
+  // so it can be monetized later. Set ALL_FREE to false to bring the plans back.
+  ALL_FREE: true,
+  TRACK_URL: "https://clipsymania-unlock.junkodailyclips.workers.dev/track",
   // Dec 5: after paying, Polar sends buyers back with ?checkout_id=..., this worker hands over their keys
   CLAIM_URL: "https://clipsymania-unlock.junkodailyclips.workers.dev/",
   CREDIT_PACKS: [
@@ -579,7 +584,8 @@ async function start(file) {
   try {
     await new Promise((ok, bad) => { vid.onloadedmetadata = ok; vid.onerror = () => bad(new Error("This browser can't play that video. Try an MP4 file.")); });
     S.dur = vid.duration; $("fileMeta").textContent += ", " + fmt(S.dur) + ", " + vid.videoWidth + " × " + vid.videoHeight;
-    const allowed = await allowSeconds(file, S.dur);
+    track("analyze", { min: Math.ceil(S.dur / 60) });
+    const allowed = CONFIG.ALL_FREE ? S.dur : await allowSeconds(file, S.dur);
     if (allowed < 30) { $("steps").hidden = true; say("Your free hour for today is used up. It refills at midnight, or get more video with a credit pack or Pro.", true); openPro("Your free hour for today is used up. A credit pack adds more video right away, Pro removes the limit."); return; }
     if (allowed < S.dur - 1) { S.note = "Only the first " + fmt(allowed) + " was clipped, that's what was left of your free hour and credits today."; S.dur = allowed; }
     fitAll(); drawLane();
@@ -1157,7 +1163,7 @@ function syncControls() {
   $("wm").disabled = !S.pro; $("wm").checked = S.pro ? ST.wm : true; $("wmRow").querySelector(".hint").hidden = S.pro;
   $("prevSize").textContent = (ST.res === 1080 ? "1080 × 1920" : "720 × 1280") + ", " + ST.fps + " fps";
   document.body.classList.toggle("pro", S.pro);
-  $("planTag").innerHTML = S.pro ? "<b>Pro</b> unlocked" : "Free plan"; $("proBtn").textContent = S.pro ? "Your key" : "Get Pro";
+  $("planTag").innerHTML = CONFIG.ALL_FREE ? "Free, every feature, no limits" : S.pro ? "<b>Pro</b> unlocked" : "Free plan"; $("proBtn").textContent = S.pro ? "Your key" : "Get Pro";
 }
 function saveSettings() { store.set("settings", { ...ST, cam: { ...ST.cam }, game: { ...ST.game }, cap: { ...ST.cap } }); }
 function loadSettings() { const s = store.get("settings"); if (!s) return;
@@ -1199,6 +1205,7 @@ async function record(c, label) {
   return new Blob(parts, { type: type.split(";")[0] });
 }
 async function exportClips(list) {
+  track("export", { n: list.length });
   if (S.exporting) return; S.exporting = true; renderClips(); let saved = 0;
   try {
     for (const i of list) { const c = S.clips[i]; S.cur = i; renderClips(); drawLane(); drawZoom();
@@ -1281,6 +1288,17 @@ function buildPacks() {
       b.textContent = p.label + " of video, " + p.price; b.onclick = () => { if (!p.url) { toast("Credit packs open soon"); return; } window.open(p.url, "_blank", "noopener"); }; box.appendChild(b); }); });
 }
 
+/* Dec 11: anonymous usage counts (visit, analyze with minutes, export). No file names, no video, no personal data. */
+function track(e, extra) {
+  try {
+    if (!CONFIG.TRACK_URL) return;
+    let id = store.get("uid"); if (!id) { id = Math.random().toString(36).slice(2, 12); store.set("uid", id); }
+    const q = new URLSearchParams(Object.assign({ e, id }, extra || {}));
+    const url = CONFIG.TRACK_URL + "?" + q.toString();
+    if (navigator.sendBeacon) navigator.sendBeacon(url); else fetch(url, { method: "POST", keepalive: true });
+  } catch (err) {}
+}
+
 /* ---------- Pro: Polar checkout and license keys ---------- */
 const dlg = $("proDlg");
 function openPro(why) {
@@ -1356,7 +1374,9 @@ try { const u = new URL(location.href), k = u.searchParams.get("key") || u.searc
 /* ---------- start ---------- */
 $("priceBig").textContent = CONFIG.PRICE; $("priceBtn").textContent = CONFIG.PRICE; $("priceNote").textContent = CONFIG.PRICE_NOTE;
 loadSettings();
-const lic = store.get("license"); if (lic && lic.ok) { S.pro = Date.now() - lic.checked < 14 * 864e5; if (lic.key) unlock(lic.key, true); }
+if (CONFIG.ALL_FREE) { S.pro = true; document.documentElement.classList.add("allfree"); }
+const lic = store.get("license"); if (!CONFIG.ALL_FREE && lic && lic.ok) { S.pro = Date.now() - lic.checked < 14 * 864e5; if (lic.key) unlock(lic.key, true); }
+track("visit");
 buildStyles(); buildSwatches(); fitAll(); syncControls(); drawLane(); renderClips(); buildPacks(); showAllowance(); if (creditKeys().length) refreshCredits();
 vid.addEventListener("loadedmetadata", () => { if (!store.get("settings")) { fit(ST.cam, camAspect(), false); corner("tr"); resetGame(); } else fitAll(); });
 document.fonts.ready.then(() => { drawStyleThumbs(); drawAll(); });
